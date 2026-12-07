@@ -54,11 +54,27 @@ jobs:
           node-version: "24"
           cache: npm
           cache-dependency-path: themes/ratio/package-lock.json
+      - name: Install theme dependencies
+        working-directory: themes/ratio
+        run: npm ci
+      # keycloakify packages the JAR with Maven, into a local repository of its
+      # own under node_modules (which `npm ci` wipes, hence after it). With the
+      # repository cached, a build downloads nothing from Maven Central; a build
+      # that fetched everything afresh was answered 429 Too Many Requests.
+      - name: Cache keycloakify's Maven repository
+        uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830 # v4.3.0
+        with:
+          path: themes/ratio/node_modules/.cache/keycloakify/.m2
+          key: keycloakify-m2-${{ runner.os }}-${{ hashFiles('themes/ratio/package-lock.json') }}
+          restore-keys: keycloakify-m2-${{ runner.os }}-
       - name: Build theme JAR
         working-directory: themes/ratio
-        run: |
-          npm ci
-          npm run build-keycloak-theme
+        env:
+          # As in the Dockerfile's theme stage: keycloakify appends to
+          # MAVEN_OPTS, so this reaches the mvn it spawns and widens Maven's
+          # download retries from 429,503 to the whole "try again later" family.
+          MAVEN_OPTS: -Daether.connector.http.retryHandler.serviceUnavailable=429,502,503,504
+        run: npm run build-keycloak-theme
 
   image:
     name: Image — docker build (no push)
