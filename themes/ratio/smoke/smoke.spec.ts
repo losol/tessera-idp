@@ -139,6 +139,32 @@ for (const c of LOGIN_METHOD_CASES) {
     });
 }
 
+// Choosing the email code gives the form the page to itself: the providers go,
+// a link brings them back. A leading email code keeps the providers below it.
+test("login-tessera-otp-start.ftl shows the email form alone once chosen", async ({ page }) => {
+    await page.goto("/smoke/index.html?pageId=login-tessera-otp-start.ftl");
+    await expect(page.locator(".ratio-login__card")).toBeVisible({ timeout: 10000 });
+    await expect(page.locator(".ratio-login__social-btn")).toHaveCount(4);
+
+    await page.locator(".ratio-login__textlink").click();
+    await expect(page.locator("#kc-email-form")).toHaveCount(1);
+    await expect(page.locator("#email")).toBeFocused();
+    await expect(page.locator(".ratio-login__social-btn")).toHaveCount(0);
+    await expect(page.locator(".ratio-login__divider")).toHaveCount(0);
+
+    await page.locator("#kc-other-ways").click();
+    await expect(page.locator("#kc-email-form")).toHaveCount(0);
+    await expect(page.locator(".ratio-login__social-btn")).toHaveCount(4);
+    await expect(page.locator(".ratio-login__textlink")).toHaveText("Log in with a one-time code");
+});
+
+test("login-tessera-otp-start.ftl keeps the providers under a leading email form", async ({ page }) => {
+    await page.goto("/smoke/index.html?pageId=login-tessera-otp-start.ftl&methods=otp,github");
+    await expect(page.locator("#kc-email-form")).toHaveCount(1);
+    await expect(page.locator("#social-github")).toHaveCount(1);
+    await expect(page.locator("#kc-other-ways")).toHaveCount(0);
+});
+
 // A generic OIDC provider may carry any alias Keycloak accepts, including one
 // that collides with an object property; it must render as a plain button.
 test("login-tessera-otp-start.ftl renders a provider aliased __proto__", async ({ page }) => {

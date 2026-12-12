@@ -9,7 +9,8 @@
  * Default layout (no `tessera.login-methods` on the client): the identity
  * providers (ordered by guiOrder) are the primary choice, and the email
  * one-time-code path is secondary — a text link ("Log in with a one-time code")
- * reveals the email field on demand.
+ * swaps the providers for the email form, with a link back to them, so the
+ * form has the page to itself once the email code is chosen.
  *
  * When the client lists its login methods (see ../loginMethods.ts), only those
  * are offered, all on the same page, and the first one leads: a lead provider
@@ -216,6 +217,24 @@ export default function LoginTesseraOtpStart(
                                 </div>
                             )}
                         </>
+                    ) : showEmailForm ? (
+                        // The email code, chosen: the form alone, and a way
+                        // back to the other methods when there are any.
+                        <>
+                            {emailForm}
+                            {hasProviders && (
+                                <div className="ratio-login__otp">
+                                    <button
+                                        type="button"
+                                        id="kc-other-ways"
+                                        className="ratio-login__textlink"
+                                        onClick={() => setShowEmailForm(false)}
+                                    >
+                                        {msgStr("tesseraOtpOtherWays")}
+                                    </button>
+                                </div>
+                            )}
+                        </>
                     ) : (
                         <>
                             {providerList}
@@ -224,17 +243,13 @@ export default function LoginTesseraOtpStart(
                                     {hasProviders && (
                                         <div className="ratio-login__divider">{msg("tesseraOtpOr")}</div>
                                     )}
-                                    {!showEmailForm ? (
-                                        <button
-                                            type="button"
-                                            className="ratio-login__textlink"
-                                            onClick={() => setShowEmailForm(true)}
-                                        >
-                                            {msgStr("tesseraOtpUseCode")}
-                                        </button>
-                                    ) : (
-                                        emailForm
-                                    )}
+                                    <button
+                                        type="button"
+                                        className="ratio-login__textlink"
+                                        onClick={() => setShowEmailForm(true)}
+                                    >
+                                        {msgStr("tesseraOtpUseCode")}
+                                    </button>
                                 </div>
                             )}
                         </>
