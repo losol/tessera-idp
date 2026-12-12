@@ -1,5 +1,22 @@
 # Changelog
 
+## [0.5.1](https://github.com/losol/tessera-idp/compare/v0.5.0...v0.5.1) (2026-12-12)
+
+
+### Login theme
+
+* the email form alone once the email code is chosen ([#132](https://github.com/losol/tessera-idp/issues/132)) ([30e3084](https://github.com/losol/tessera-idp/commit/30e3084d81dcfd3faf20e22e2802130ed8a8fe9f))
+
+
+### Dependencies and chores
+
+* **deps:** bump actions/setup-java from 6.1.0 to 6.3.0 ([#124](https://github.com/losol/tessera-idp/issues/124)) ([dc3148a](https://github.com/losol/tessera-idp/commit/dc3148a799a68b8a475292fa16875c57a9b746b0))
+* **deps:** bump docker/login-action from 4.6.0 to 4.8.0 ([#123](https://github.com/losol/tessera-idp/issues/123)) ([b07a8a8](https://github.com/losol/tessera-idp/commit/b07a8a8df0e222d3f2157c20455ccfaa121b7535))
+* **deps:** bump googleapis/release-please-action from 4.4.1 to 5.0.0 ([#122](https://github.com/losol/tessera-idp/issues/122)) ([2c9e89f](https://github.com/losol/tessera-idp/commit/2c9e89f5cca0e08bae8d1fb74c2e0206f5e4e135))
+* **deps:** bump keycloak/keycloak from 26.8.2-3 to 26.8.2-4 ([#129](https://github.com/losol/tessera-idp/issues/129)) ([facf7e4](https://github.com/losol/tessera-idp/commit/facf7e4af4643d6997dfc75d9b5d33c532cf2b17))
+* **deps:** bump the npm-minor-patch group across 1 directory with 4 updates ([#131](https://github.com/losol/tessera-idp/issues/131)) ([a8dcc74](https://github.com/losol/tessera-idp/commit/a8dcc74ff1caa9e919ede8318476bf397209e4b9))
+* **deps:** bump the npm-minor-patch group across 1 directory with 5 updates ([#126](https://github.com/losol/tessera-idp/issues/126)) ([2b2b1d3](https://github.com/losol/tessera-idp/commit/2b2b1d314d419a6cf29be5df56b75cf721ee9726))
+
 ## [0.5.0](https://github.com/losol/tessera-idp/compare/v0.4.0...v0.5.0) (2026-11-19)
 
 
