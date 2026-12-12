@@ -42,7 +42,7 @@ form).
 
 | `tessera.login-methods` | Page |
 | --- | --- |
-| absent | Every realm provider as equal buttons, email code behind a link (the default) |
+| absent | Every realm provider as equal buttons, email code behind a link (the default); the link swaps the buttons for the email form, with a link back |
 | `github` | Only GitHub |
 | `otp` | Only the email form, open |
 | `otp,github` | Email form on top, GitHub below the "or" divider |
