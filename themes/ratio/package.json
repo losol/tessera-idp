@@ -11,7 +11,7 @@
   },
   "license": "MPL-2.0",
   "dependencies": {
-    "@eventuras/ratio-ui": "^2.41.0",
+    "@eventuras/ratio-ui": "^2.42.0",
     "altcha": "^3.8.0",
     "keycloakify": "^11.16.4",
     "react": "^19.3.1",
