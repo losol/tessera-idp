@@ -11,7 +11,7 @@
   },
   "license": "MPL-2.0",
   "dependencies": {
-    "@eventuras/ratio-ui": "^2.41.0",
+    "@eventuras/ratio-ui": "^2.42.0",
     "altcha": "^3.8.0",
     "keycloakify": "^11.16.4",
     "react": "^19.3.1",
@@ -25,7 +25,7 @@
     "@vitejs/plugin-react": "^6.3.1",
     "tailwindcss": "^4.2.2",
     "typescript": "^7.0.2",
-    "vite": "^8.4.1"
+    "vite": "^8.4.2"
   },
   "engines": {
     "node": ">=20.0.0"
