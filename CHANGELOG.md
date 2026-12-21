@@ -1,5 +1,20 @@
 # Changelog
 
+## [0.5.2](https://github.com/losol/tessera-idp/compare/v0.5.1...v0.5.2) (2026-12-21)
+
+
+### Login theme
+
+* put the passkey on the start page, one click from the device dialog ([#140](https://github.com/losol/tessera-idp/issues/140)) ([7a70344](https://github.com/losol/tessera-idp/commit/7a70344a11d826286b812f79c37f8dd77bcb9639))
+
+
+### Dependencies and chores
+
+* **deps-dev:** bump org.apache.maven.plugins:maven-surefire-plugin ([#137](https://github.com/losol/tessera-idp/issues/137)) ([dba100e](https://github.com/losol/tessera-idp/commit/dba100e3f80c0a057430f1b6465633b4ba38e4fc))
+* **deps-dev:** bump org.jboss.resteasy:resteasy-core ([#138](https://github.com/losol/tessera-idp/issues/138)) ([b31089a](https://github.com/losol/tessera-idp/commit/b31089a87e4ca7b4391b4fcb493cbfe0abedb6af))
+* **deps:** bump keycloak/keycloak from 26.8.2-4 to 26.8.3-0 ([#135](https://github.com/losol/tessera-idp/issues/135)) ([f28c014](https://github.com/losol/tessera-idp/commit/f28c0147745b81539eee2e7df5bdfb839305651f))
+* **deps:** bump the npm-minor-patch group across 1 directory with 4 updates ([#139](https://github.com/losol/tessera-idp/issues/139)) ([6006b64](https://github.com/losol/tessera-idp/commit/6006b640b0fd0f67f5c0fc9ceb856767dd64848e))
+
 ## [0.5.1](https://github.com/losol/tessera-idp/compare/v0.5.0...v0.5.1) (2026-12-12)
 
 
