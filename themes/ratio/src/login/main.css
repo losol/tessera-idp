@@ -966,3 +966,8 @@ button.ratio-login__social-btn {
 .ratio-login__passkey .ratio-login__buttons form {
     display: contents;
 }
+
+/* The column's gap spaces the alert; its own margin would double it. */
+.ratio-login__passkey .ratio-login__alert {
+    margin: 0;
+}

@@ -10,7 +10,8 @@ import { Card } from "@eventuras/ratio-ui/core/Card";
 import { Heading } from "@eventuras/ratio-ui/core/Heading";
 import { Text } from "@eventuras/ratio-ui/core/Text";
 import type { I18n } from "./i18n";
-import type { KcContext } from "./KcContext";
+import type { AuthenticationSelection, KcContext } from "./KcContext";
+import { themeOffersAll } from "./authSelections";
 import { HELP_URL_ATTRIBUTE, PRIVACY_URL_ATTRIBUTE, resolveLayout, safeUrl } from "./layout";
 
 /**
@@ -53,9 +54,17 @@ export default function Template(props: TemplateProps<KcContext, I18n>) {
 
     const realmLabel = realm.displayName || realm.name;
 
+    // Keycloak's generic "try another way" link leads to a chooser page. When
+    // the only alternatives are the passkey and the email code, the theme's
+    // pages already offer both directly, so the link is left out.
+    const selections = (auth as { authenticationSelections?: AuthenticationSelection[] } | undefined)?.authenticationSelections;
+
+    // Re-applied when the text changes: the page's own language may load
+    // after the first render, which is in English.
+    const pageTitle = documentTitle ?? msgStr("loginTitle", realmLabel);
     useEffect(() => {
-        document.title = documentTitle ?? msgStr("loginTitle", realmLabel);
-    }, []);
+        document.title = pageTitle;
+    }, [pageTitle]);
 
     useEffect(() => {
         // Apply Ratio surface styling to the page chrome so the layout sits
@@ -132,7 +141,7 @@ export default function Template(props: TemplateProps<KcContext, I18n>) {
 
                 {children}
 
-                {auth !== undefined && auth.showTryAnotherWayLink && (
+                {auth !== undefined && auth.showTryAnotherWayLink && !themeOffersAll(selections) && (
                     <form id="kc-select-try-another-way-form" action={url.loginAction} method="post">
                         <input type="hidden" name="tryAnotherWay" value="on" />
                         <a

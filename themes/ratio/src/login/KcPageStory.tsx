@@ -39,11 +39,11 @@ const providers = [
                 }
 ];
 
-// Keycloak's "try another way" list on a flow with the passkey step first
-// and the email code as the alternative (docs/passkeys.md).
+// Keycloak's "try another way" list on a flow with the passkey step and the
+// email code as alternatives (docs/passkeys.md), as a real Keycloak sends it.
 export const PASSKEY_EXECUTION_ID = "exec-passkey";
 export const OTP_EXECUTION_ID = "exec-otp";
-const authenticationSelections = [
+export const authenticationSelections = [
     {
         authExecId: PASSKEY_EXECUTION_ID,
         displayName: "webauthn-passwordless-display-name",
@@ -52,8 +52,8 @@ const authenticationSelections = [
     },
     {
         authExecId: OTP_EXECUTION_ID,
-        displayName: "Tessera OTP",
-        helpText: "Sends a one-time code to the user's email address for passwordless authentication.",
+        displayName: "tessera-otp-display-name",
+        helpText: "tessera-otp-help-text",
         iconCssClass: "kcAuthenticatorDefaultClass"
     }
 ];

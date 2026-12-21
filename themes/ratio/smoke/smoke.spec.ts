@@ -634,77 +634,214 @@ test("the page links the Tessera favicon", async ({ page, request }) => {
     }
 });
 
-// Passkeys (docs/passkeys.md). The mock flow has the passkey step first and
-// the email code (execution "exec-otp") as the alternative.
+// Passkeys (docs/passkeys.md). With `?passkey` the mock flow has the passkey
+// step ("exec-passkey") and the email code ("exec-otp") as alternatives.
 test.describe("passkeys", () => {
-    const start = "/smoke/index.html?pageId=webauthn-authenticate.ftl";
-    const card = (page: import("@playwright/test").Page) => page.locator(".ratio-login__card");
+    const startPage = "/smoke/index.html?pageId=login-tessera-otp-start.ftl&passkey";
+    const passkeyPage = "/smoke/index.html?pageId=webauthn-authenticate.ftl";
+    const card = (page: Page) => page.locator(".ratio-login__card");
+    const listed = (page: Page) => page.locator(".ratio-login__social-list .ratio-login__social-btn");
 
-    test("the passkey step is the start page: passkey leads, providers follow, email code is a switch", async ({ page }) => {
-        await page.goto(start);
+    // Stands in for the device: counts the calls and answers as told.
+    const fakeDevice = (page: Page, outcome: "refuse" | "sign") =>
+        page.addInitScript(outcome => {
+            const w = window as unknown as { passkeyCalls: number };
+            w.passkeyCalls = 0;
+            const bytes = (text: string) => new TextEncoder().encode(text).buffer;
+            navigator.credentials.get = async () => {
+                w.passkeyCalls++;
+                if (outcome === "refuse") throw new DOMException("The operation was not allowed.", "NotAllowedError");
+                return {
+                    id: "credential-1",
+                    response: { clientDataJSON: bytes("c"), authenticatorData: bytes("a"), signature: bytes("s"), userHandle: bytes("u") }
+                } as unknown as Credential;
+            };
+        }, outcome);
+    const calls = (page: Page) => page.evaluate(() => (window as unknown as { passkeyCalls: number }).passkeyCalls);
+    // Forms post to Keycloak; here the post is stopped so the page stays put.
+    const holdPosts = (page: Page) =>
+        page.evaluate(() => document.addEventListener("submit", event => event.preventDefault(), true));
+
+    test("the start page offers the passkey first, as a switch to the passkey step", async ({ page }) => {
+        await page.goto(startPage);
         await expect(card(page)).toBeVisible({ timeout: 10000 });
-        const buttons = page.locator(".ratio-login__social-list .ratio-login__social-btn");
-        await expect(buttons.first()).toHaveId("authenticateWebAuthnButton");
-        await expect(buttons.first()).toHaveClass(/ratio-login__social-btn--lead/);
-        await expect(buttons.first()).toContainText("Sign in with passkey");
-        await expect(buttons).toHaveCount(5);
+        await expect(listed(page)).toHaveCount(5);
+        await expect(listed(page).first()).toHaveId("kc-passkey");
+        await expect(listed(page).first()).toContainText("Sign in with passkey");
+        // Not filled: nothing says this browser has a passkey.
+        await expect(listed(page).first()).not.toHaveClass(/--lead/);
+        await expect(page.locator(".ratio-login__hint")).toHaveCount(0);
+        await expect(page.locator('#kc-passkey-form input[name="authenticationExecution"]')).toHaveValue("exec-passkey");
         await expect(page.locator("#social-google")).toContainText("Continue with Google");
+        await expect(page.getByRole("button", { name: "Log in with a one-time code" })).toBeVisible();
+        // The page offers both steps itself; Keycloak's generic link would only repeat them.
+        await expect(page.locator("#try-another-way")).toHaveCount(0);
+    });
 
-        // The email code posts the switch to Keycloak, to the tessera-otp execution.
-        const link = page.locator("#kc-switch-to-otp");
-        await expect(link).toHaveText("Log in with a one-time code");
-        await expect(link.locator("xpath=ancestor::form").locator('input[name="authenticationExecution"]')).toHaveValue("exec-otp");
+    test("without a passkey step in the flow the start page has no passkey button", async ({ page }) => {
+        await page.goto("/smoke/index.html?pageId=login-tessera-otp-start.ftl&methods=passkey,github");
+        await expect(card(page)).toBeVisible({ timeout: 10000 });
+        await expect(page.locator("#kc-passkey")).toHaveCount(0);
+        await expect(listed(page)).toHaveCount(1);
+    });
 
+    test("picking the passkey tells the passkey page to start at once", async ({ page }) => {
+        await page.goto(startPage);
+        await expect(card(page)).toBeVisible({ timeout: 10000 });
+        await holdPosts(page);
+        await page.locator("#kc-passkey").click();
+        expect(await page.evaluate(() => sessionStorage.getItem("ratio.passkey.autostart"))).toBe("1");
+    });
+
+    test("a browser that has used a passkey gets the passkey as the filled button", async ({ page }) => {
+        await page.addInitScript(() => localStorage.setItem("ratio.passkey.known", "1"));
+        await page.goto(startPage);
+        await expect(card(page)).toBeVisible({ timeout: 10000 });
+        await expect(page.locator("#kc-passkey")).toHaveClass(/--lead/);
+        await expect(page.locator(".ratio-login__hint")).toHaveText("Fingerprint, face or PIN on your device.");
+        await expect(page.locator(".ratio-login__social-btn--lead")).toHaveCount(1);
+    });
+
+    test("tessera.login-methods orders the passkey like any method", async ({ page }) => {
+        await page.goto(`${startPage}&methods=google,passkey,otp`);
+        await expect(card(page)).toBeVisible({ timeout: 10000 });
+        await expect(listed(page)).toHaveCount(2);
+        await expect(listed(page).nth(0)).toHaveId("social-google");
+        await expect(listed(page).nth(0)).toHaveClass(/--lead/);
+        await expect(listed(page).nth(1)).toHaveId("kc-passkey");
+        await expect(listed(page).nth(1)).not.toHaveClass(/--lead/);
+    });
+
+    test("a client can put the passkey first, or under a leading email form", async ({ page }) => {
+        await page.goto(`${startPage}&methods=passkey,otp`);
+        await expect(card(page)).toBeVisible({ timeout: 10000 });
+        await expect(page.locator("#kc-passkey")).toHaveClass(/--lead/);
+        await expect(listed(page)).toHaveCount(1);
+
+        await page.goto(`${startPage}&methods=otp,passkey`);
+        await expect(page.locator("#email")).toBeVisible({ timeout: 10000 });
+        await expect(page.locator(".ratio-login__alternatives #kc-passkey")).not.toHaveClass(/--lead/);
+    });
+
+    test("the email code asked for on a passkey page opens the email form", async ({ page }) => {
+        await page.addInitScript(() => sessionStorage.setItem("ratio.otp.open", "1"));
+        await page.goto(startPage);
+        await expect(page.locator("#email")).toBeVisible({ timeout: 10000 });
+        await expect(page.locator("#kc-passkey")).toHaveCount(0);
+        // Spent: the next visit starts from the list again.
+        expect(await page.evaluate(() => sessionStorage.getItem("ratio.otp.open"))).toBeNull();
+        await page.locator("#kc-other-ways").click();
+        await expect(page.locator("#kc-passkey")).toBeVisible();
+    });
+
+    test("the passkey page does one thing, with the email code as the way out", async ({ page }) => {
+        await fakeDevice(page, "refuse");
+        await page.goto(passkeyPage);
+        await expect(card(page)).toBeVisible({ timeout: 10000 });
+        await expect(page.locator(".ratio-login__title")).toHaveText("Use your passkey");
+        await expect(page.locator("#authenticateWebAuthnButton")).toHaveText("Sign in with passkey");
+        await expect(page.locator("#authenticateWebAuthnButton")).toHaveClass(/--primary/);
+        await expect(page.locator("#kc-switch-to-otp")).toHaveText("Get a code by email");
+        await expect(page.locator('#kc-switch-to-otp-form input[name="authenticationExecution"]')).toHaveValue("exec-otp");
+        await expect(page.locator(".ratio-login__social-btn")).toHaveCount(0);
+        await expect(page.locator("#try-another-way")).toHaveCount(0);
         // Keycloak's script contract: the hidden form and its fields.
         for (const id of ["webauth", "clientDataJSON", "authenticatorData", "signature", "credentialId", "userHandle", "error"]) {
             await expect(page.locator(`#${id}`)).toHaveCount(1);
         }
+        // Opened directly, the page waits for the click.
+        expect(await calls(page)).toBe(0);
+
+        // The email code is remembered as chosen, for the start page.
+        await holdPosts(page);
+        await page.locator("#kc-switch-to-otp").click();
+        expect(await page.evaluate(() => sessionStorage.getItem("ratio.otp.open"))).toBe("1");
     });
 
-    test("tessera.login-methods orders the passkey like any method", async ({ page }) => {
-        await page.goto(`${start}&methods=google,passkey,otp`);
+    test("coming from the start page, the device dialog opens by itself, once", async ({ page }) => {
+        await fakeDevice(page, "refuse");
+        await page.addInitScript(() => {
+            if (window.name !== "seen") sessionStorage.setItem("ratio.passkey.autostart", "1");
+            window.name = "seen";
+        });
+        await page.goto(passkeyPage);
         await expect(card(page)).toBeVisible({ timeout: 10000 });
-        const items = page.locator(".ratio-login__social-list > li > *:first-child");
-        await expect(items).toHaveCount(3);
-        await expect(items.nth(0)).toHaveId("social-google");
-        await expect(items.nth(0)).toHaveClass(/--lead/);
-        await expect(items.nth(1)).toHaveId("authenticateWebAuthnButton");
-        await expect(items.nth(2).locator("button")).toHaveId("kc-switch-to-otp");
-        await expect(page.locator(".ratio-login__otp")).toHaveCount(0);
+        await expect.poll(() => calls(page)).toBe(1);
+        // A dialog the page opened itself and that came to nothing is not an error to the user.
+        await expect(page.locator("#authenticateWebAuthnButton")).toHaveText("Sign in with passkey");
+        await expect(page.locator("#kc-passkey-failed")).toHaveCount(0);
+        expect(await page.evaluate(() => sessionStorage.getItem("ratio.passkey.autostart"))).toBeNull();
+
+        // A reload is not a new choice.
+        await page.reload();
+        await expect(card(page)).toBeVisible({ timeout: 10000 });
+        await page.waitForTimeout(500);
+        expect(await calls(page)).toBe(0);
     });
 
-    test("a leading email code is the filled switch button", async ({ page }) => {
-        await page.goto(`${start}&methods=otp,passkey`);
+    test("a passkey try that fails after a click says so and stays on the page", async ({ page }) => {
+        await fakeDevice(page, "refuse");
+        await page.addInitScript(() => localStorage.setItem("ratio.passkey.known", "1"));
+        await page.goto(passkeyPage);
         await expect(card(page)).toBeVisible({ timeout: 10000 });
-        const first = page.locator(".ratio-login__social-list > li").first().locator("button");
-        await expect(first).toHaveId("kc-switch-to-otp");
-        await expect(first).toHaveClass(/--lead/);
-        await expect(page.locator("#authenticateWebAuthnButton")).not.toHaveClass(/--lead/);
+        await page.locator("#authenticateWebAuthnButton").click();
+        await expect(page.locator("#kc-passkey-failed")).toHaveText("That did not work with the passkey. Try again, or get a code by email.");
+        await expect(page.locator("#authenticateWebAuthnButton")).toHaveText("Try the passkey again");
+        await expect(page.locator("#authenticateWebAuthnButton")).toBeEnabled();
+        // Nothing was posted to Keycloak, and the browser is no longer assumed to have a passkey.
+        await expect(page.locator("#error")).toHaveValue("");
+        expect(await page.evaluate(() => localStorage.getItem("ratio.passkey.known"))).toBeNull();
+        await page.locator("#authenticateWebAuthnButton").click();
+        await expect.poll(() => calls(page)).toBe(2);
     });
 
-    test("the way to the email code stays even when the client lists only the passkey", async ({ page }) => {
-        await page.goto(`${start}&methods=passkey`);
+    test("a signed passkey response is posted to Keycloak and the browser remembered", async ({ page }) => {
+        await fakeDevice(page, "sign");
+        await page.goto(passkeyPage);
         await expect(card(page)).toBeVisible({ timeout: 10000 });
-        await expect(page.locator(".ratio-login__social-list .ratio-login__social-btn")).toHaveCount(1);
-        await expect(page.locator(".ratio-login__otp #kc-switch-to-otp")).toHaveCount(1);
+        await holdPosts(page);
+        await page.locator("#authenticateWebAuthnButton").click();
+        await expect(page.locator("#credentialId")).toHaveValue("credential-1");
+        await expect(page.locator("#signature")).not.toHaveValue("");
+        await expect(page.locator("#error")).toHaveValue("");
+        expect(await page.evaluate(() => localStorage.getItem("ratio.passkey.known"))).toBe("1");
     });
 
     test("without an alternative step there is nothing to switch to", async ({ page }) => {
-        await page.goto(`${start}&noSelections`);
+        await page.goto(`${passkeyPage}&noSelections`);
         await expect(card(page)).toBeVisible({ timeout: 10000 });
         await expect(page.locator("#authenticateWebAuthnButton")).toHaveCount(1);
         await expect(page.locator("#kc-switch-to-otp")).toHaveCount(0);
     });
 
-    test("the error page leads to the email code and can retry the passkey", async ({ page }) => {
+    test("a step the theme has no button for keeps Keycloak's link, in the page's language", async ({ page }) => {
+        await page.goto("/smoke/index.html?pageId=login-tessera-otp-start.ftl&passkey=extra&locale=nb");
+        await expect(card(page)).toBeVisible({ timeout: 10000 });
+        await expect(page.locator("#try-another-way")).toHaveText("Prøv en annen måte");
+    });
+
+    test("a passkey Keycloak turned down leads to the email code, in the theme's own words", async ({ page }) => {
+        await page.addInitScript(() => localStorage.setItem("ratio.passkey.known", "1"));
         await page.goto("/smoke/index.html?pageId=webauthn-error.ftl");
         await expect(card(page)).toBeVisible({ timeout: 10000 });
+        await expect(page.locator(".ratio-login__title")).toHaveText("That did not work with the passkey");
         await expect(page.locator("#kc-switch-to-otp")).toHaveClass(/--primary/);
         await expect(page.locator('#kc-switch-to-otp-form input[name="authenticationExecution"]')).toHaveValue("exec-otp");
         await expect(page.locator('#kc-error-credential-form input[name="isSetRetry"]')).toHaveValue("retry");
         await expect(page.locator("#kc-try-again")).toHaveClass(/--secondary/);
-        // keycloakify's mock is an application-initiated action: it can be cancelled.
-        await expect(page.locator('#cancelWebAuthnAIA[name="cancel-aia"]')).toHaveCount(1);
+        await expect(page.locator("#cancelWebAuthnAIA")).toHaveCount(0);
+        await expect(page.locator("#try-another-way")).toHaveCount(0);
+        expect(await page.evaluate(() => localStorage.getItem("ratio.passkey.known"))).toBeNull();
+    });
+
+    test("a passkey that could not be created can be retried or put off", async ({ page }) => {
+        await page.goto("/smoke/index.html?pageId=webauthn-error.ftl&creating");
+        await expect(card(page)).toBeVisible({ timeout: 10000 });
+        await expect(page.locator(".ratio-login__title")).toHaveText("The passkey was not created");
+        await expect(page.locator("#kc-switch-to-otp")).toHaveCount(0);
+        await expect(page.locator("#kc-try-again")).toHaveText("Try again");
+        await expect(page.locator("#kc-try-again")).toHaveClass(/--primary/);
+        await expect(page.locator('#cancelWebAuthnAIA[name="cancel-aia"]')).toHaveText("Not now");
     });
 
     test("creating a passkey can be declined when the app asked for it", async ({ page }) => {
@@ -721,16 +858,21 @@ test.describe("passkeys", () => {
     });
 
     test("the chooser uses the theme's labels for the passkey and the email code", async ({ page }) => {
-        await page.goto("/smoke/index.html?pageId=select-authenticator.ftl");
+        await page.goto("/smoke/index.html?pageId=select-authenticator.ftl&passkey");
         await expect(card(page)).toBeVisible({ timeout: 10000 });
         const options = page.locator('#kc-select-credential-form button[name="authenticationExecution"]');
-        await expect(options).toHaveCount(2);
+        await expect(options).toHaveText(["Sign in with passkey", "Log in with a one-time code"]);
     });
 
-    test("the passkey pages speak Norwegian on an nb realm", async ({ page }) => {
-        await page.goto(`${start}&locale=nb`);
+    test("the passkey pages speak Norwegian on an nb realm, tab title included", async ({ page }) => {
+        await page.goto(`${passkeyPage}&locale=nb`);
         await expect(card(page)).toBeVisible({ timeout: 10000 });
-        await expect(page.locator("#authenticateWebAuthnButton")).toContainText("Logg inn med passnøkkel");
-        await expect(page.locator("#kc-switch-to-otp")).toHaveText("Logg inn med engangspassord");
+        await expect(page.locator(".ratio-login__title")).toHaveText("Bruk passnøkkelen din");
+        await expect(page.locator("#authenticateWebAuthnButton")).toHaveText("Logg inn med passnøkkel");
+        await expect(page.locator("#kc-switch-to-otp")).toHaveText("Få kode på e-post");
+        await expect(page).toHaveTitle(/^Logg inn/);
+
+        await page.goto(`${startPage}&locale=nb`);
+        await expect(page.locator("#kc-passkey")).toContainText("Logg inn med passnøkkel", { timeout: 10000 });
     });
 });

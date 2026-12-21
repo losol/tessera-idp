@@ -11,11 +11,8 @@
 import type { PageProps } from "keycloakify/login/pages/PageProps";
 import type { KcContext } from "../KcContext";
 import type { I18n } from "../i18n";
-import { isPasskeySelection, SELECTION_FIELD } from "../authSelections";
+import { isOtpSelection, isPasskeySelection, SELECTION_FIELD } from "../authSelections";
 import { PasskeyIcon } from "../PasskeyIcon";
-
-// The tessera-otp authenticator's display type, as Keycloak lists it.
-const TESSERA_OTP_DISPLAY_NAME = "Tessera OTP";
 
 export default function SelectAuthenticator(props: PageProps<Extract<KcContext, { pageId: "select-authenticator.ftl" }>, I18n>) {
     const { kcContext, i18n, doUseDefaultCss, Template, classes } = props;
@@ -35,7 +32,7 @@ export default function SelectAuthenticator(props: PageProps<Extract<KcContext, 
                 <ul className="ratio-login__social-list">
                     {auth.authenticationSelections.map(selection => {
                         const passkey = isPasskeySelection(selection);
-                        const otp = selection.displayName === TESSERA_OTP_DISPLAY_NAME;
+                        const otp = isOtpSelection(selection);
                         return (
                             <li key={selection.authExecId}>
                                 <button

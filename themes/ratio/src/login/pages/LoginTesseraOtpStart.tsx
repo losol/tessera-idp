@@ -17,6 +17,13 @@
  * gets the filled primary button, a lead `otp` puts the open email form on top
  * with the providers below the divider.
  *
+ * On a flow with a passkey step (docs/passkeys.md) the passkey is one more
+ * button in that list: first by default, or where the client lists `passkey`.
+ * It is a switch to the passkey step ("try another way", see
+ * ../authSelections.ts), which then opens the device dialog by itself. The
+ * button is filled when it leads the client's list, or, by default, in a
+ * browser that has created or used a passkey here before.
+ *
  * The form POSTs a single `email` field to `url.loginAction` — that field name
  * is the contract the Java authenticator reads, so it must not change.
  */
@@ -27,7 +34,16 @@ import { Button } from "@eventuras/ratio-ui/core/Button";
 import { Input } from "@eventuras/ratio-ui/forms";
 import { Label } from "@eventuras/ratio-ui/forms";
 import type { KcContext } from "../KcContext";
+import { passkeySelection, SELECTION_FIELD } from "../authSelections";
 import { resolveLoginMethods, type Provider } from "../loginMethods";
+import {
+    clearEmailFormRequest,
+    clearPasskeyAutostart,
+    emailFormRequested,
+    passkeyRemembered,
+    requestPasskeyAutostart
+} from "../passkeyFlow";
+import { PasskeyIcon } from "../PasskeyIcon";
 import { ProviderIcon } from "../ProviderIcon";
 import type { I18n } from "../i18n";
 
@@ -39,33 +55,57 @@ import "altcha";
 // language from <html lang>, which Keycloak sets when the realm serves nb.
 import "altcha/i18n/nb";
 
+/** A button on the page: the passkey or an identity provider. */
+type Choice = { kind: "passkey" } | { kind: "idp"; provider: Provider };
+
 export default function LoginTesseraOtpStart(
     props: PageProps<Extract<KcContext, { pageId: "login-tessera-otp-start.ftl" }>, I18n>
 ) {
     const { kcContext, i18n, doUseDefaultCss, Template, classes } = props;
 
-    const { social, client, url, messagesPerField, altchaChallenge } = kcContext;
+    const { social, client, url, messagesPerField, altchaChallenge, auth } = kcContext;
 
     const { msg, msgStr } = i18n;
 
     const hasError = messagesPerField.existsError("email");
 
-    // null → default page (every realm provider, email code behind the link).
-    const methods = resolveLoginMethods(client.attributes, social?.providers);
+    // The passkey step, when the flow has one the user may switch to.
+    const passkey = passkeySelection(auth?.authenticationSelections);
+    // Whether a passkey was created or used in this browser before. Read once.
+    const [passkeyKnown] = useState(passkeyRemembered);
+
+    // null → default page (passkey if offered, every realm provider, email
+    // code behind the link).
+    const methods = resolveLoginMethods(client.attributes, social?.providers, passkey !== undefined);
     const lead = methods?.[0];
     const leadIsOtp = lead?.kind === "otp";
     const offersOtp = methods === null || methods.some(m => m.kind === "otp");
-    const providers: Provider[] =
+    // The buttons: everything but the email code, in order.
+    const choices: Choice[] =
         methods === null
-            ? (social?.providers ?? [])
-            : methods.flatMap(m => (m.kind === "idp" ? [m.provider] : []));
-    const leadAlias = lead?.kind === "idp" ? lead.provider.alias : undefined;
-    const hasProviders = providers.length !== 0;
+            ? [
+                  ...(passkey !== undefined ? [{ kind: "passkey" as const }] : []),
+                  ...(social?.providers ?? []).map(provider => ({ kind: "idp" as const, provider }))
+              ]
+            : methods.flatMap(m => (m.kind === "otp" ? [] : [m]));
+    // The filled button: the client's first method, or by default the passkey
+    // for someone who has one here.
+    const leadChoice: Choice | undefined =
+        methods === null ? (passkeyKnown ? choices.find(c => c.kind === "passkey") : undefined) : lead?.kind === "otp" ? undefined : lead;
+    const hasChoices = choices.length !== 0;
 
     // The email path is secondary unless it leads; reveal it on demand. Open it
-    // straight away when it leads, when there are no identity providers to
-    // offer, or when a submitted email errored.
-    const [showEmailForm, setShowEmailForm] = useState(leadIsOtp || !hasProviders || hasError);
+    // straight away when it leads, when there is nothing else to offer, when a
+    // submitted email errored, or when the user asked for the email code on a
+    // passkey page.
+    const [showEmailForm, setShowEmailForm] = useState(
+        () => leadIsOtp || !hasChoices || hasError || (offersOtp && emailFormRequested())
+    );
+    // One-shot flags from the passkey pages: both are spent once this page is up.
+    useEffect(() => {
+        clearEmailFormRequest();
+        clearPasskeyAutostart();
+    }, []);
     const [isSubmitDisabled, setIsSubmitDisabled] = useState(false);
 
     // ALTCHA (when enabled): the widget reads the pre-generated challenge from
@@ -119,25 +159,40 @@ export default function LoginTesseraOtpStart(
         };
     }, [altchaChallenge, showEmailForm]);
 
-    const providerList = hasProviders && (
+    const buttonClass = (choice: Choice) =>
+        choice === leadChoice ? "ratio-login__social-btn ratio-login__social-btn--lead" : "ratio-login__social-btn";
+
+    const choiceList = hasChoices && (
         <div id="kc-social-providers" className="ratio-login__social">
             <ul className="ratio-login__social-list">
-                {providers.map(p => (
-                    <li key={p.alias}>
-                        <a
-                            id={`social-${p.alias}`}
-                            href={p.loginUrl}
-                            className={
-                                p.alias === leadAlias
-                                    ? "ratio-login__social-btn ratio-login__social-btn--lead"
-                                    : "ratio-login__social-btn"
-                            }
-                        >
-                            <ProviderIcon providerId={p.providerId} alias={p.alias} />
-                            <span>{msgStr("tesseraContinueWith", p.displayName)}</span>
-                        </a>
-                    </li>
-                ))}
+                {choices.map(choice =>
+                    choice.kind === "passkey" ? (
+                        <li key="passkey">
+                            {/* Switching step is a POST; the flag tells the passkey page to start at once. */}
+                            <form
+                                id="kc-passkey-form"
+                                action={url.loginAction}
+                                method="post"
+                                className="ratio-login__switch"
+                                onSubmit={() => requestPasskeyAutostart()}
+                            >
+                                <input type="hidden" name={SELECTION_FIELD} value={passkey?.authExecId} />
+                                <button type="submit" id="kc-passkey" className={buttonClass(choice)}>
+                                    <PasskeyIcon />
+                                    <span>{msgStr("ratioPasskeyLogin")}</span>
+                                </button>
+                            </form>
+                            {choice === leadChoice && <p className="ratio-login__hint">{msg("ratioPasskeyHint")}</p>}
+                        </li>
+                    ) : (
+                        <li key={`idp-${choice.provider.alias}`}>
+                            <a id={`social-${choice.provider.alias}`} href={choice.provider.loginUrl} className={buttonClass(choice)}>
+                                <ProviderIcon providerId={choice.provider.providerId} alias={choice.provider.alias} />
+                                <span>{msgStr("tesseraContinueWith", choice.provider.displayName)}</span>
+                            </a>
+                        </li>
+                    )
+                )}
             </ul>
         </div>
     );
@@ -210,10 +265,10 @@ export default function LoginTesseraOtpStart(
                     {leadIsOtp ? (
                         <>
                             {emailForm}
-                            {hasProviders && (
+                            {hasChoices && (
                                 <div className="ratio-login__alternatives">
                                     <div className="ratio-login__divider">{msg("tesseraOtpOr")}</div>
-                                    {providerList}
+                                    {choiceList}
                                 </div>
                             )}
                         </>
@@ -222,7 +277,7 @@ export default function LoginTesseraOtpStart(
                         // back to the other methods when there are any.
                         <>
                             {emailForm}
-                            {hasProviders && (
+                            {hasChoices && (
                                 <div className="ratio-login__otp">
                                     <button
                                         type="button"
@@ -237,10 +292,10 @@ export default function LoginTesseraOtpStart(
                         </>
                     ) : (
                         <>
-                            {providerList}
+                            {choiceList}
                             {offersOtp && (
                                 <div className="ratio-login__otp">
-                                    {hasProviders && (
+                                    {hasChoices && (
                                         <div className="ratio-login__divider">{msg("tesseraOtpOr")}</div>
                                     )}
                                     <button

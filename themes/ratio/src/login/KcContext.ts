@@ -37,6 +37,11 @@ export type KcContextExtensionPerPage = {
         // fine without them (the no-captcha case + smoke).
         altchaChallenge?: string;
         altchaEnabled?: string;
+        // The steps the user may switch to (see authSelections.ts); holds the
+        // passkey step when the flow offers one next to the email code.
+        auth?: {
+            authenticationSelections?: AuthenticationSelection[];
+        };
     };
     "login-tessera-otp-code.ftl": {
         // Full address the one-time code was sent to, shown so the user can
