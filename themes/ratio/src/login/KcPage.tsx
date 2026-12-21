@@ -19,7 +19,7 @@ const LoginTesseraOtpStart = lazy(() => import("./pages/LoginTesseraOtpStart"));
 const LoginTesseraOtpCode = lazy(() => import("./pages/LoginTesseraOtpCode"));
 const ErrorPage = lazy(() => import("./pages/Error"));
 const LoginRecoveryAuthnCodeConfig = lazy(() => import("./pages/LoginRecoveryAuthnCodeConfig"));
-// Passkeys (docs/passkeys.md): the step as a start page, creating one, the
+// Passkeys (docs/passkeys.md): using one, creating one, the
 // error page, and Keycloak's chooser between the step and the email code.
 const WebauthnAuthenticate = lazy(() => import("./pages/WebauthnAuthenticate"));
 const WebauthnRegister = lazy(() => import("./pages/WebauthnRegister"));

@@ -29,8 +29,9 @@ Source lives in `src/login/`:
 - `Template.tsx` — shared shell in four layouts (see [Layout per client](#layout-per-client))
 - `pages/` — per-page components (e.g. `Login.tsx`)
 - `ProviderIcon.tsx` — brand marks for the Google, Apple and GitHub buttons
-- `pages/Webauthn*.tsx`, `pages/SelectAuthenticator.tsx` — the passkey pages,
-  see [docs/passkeys.md](../../docs/passkeys.md)
+- `pages/Webauthn*.tsx`, `pages/SelectAuthenticator.tsx`, `passkeyFlow.ts`,
+  `authSelections.ts` — the passkey pages and what ties them to the start
+  page, see [docs/passkeys.md](../../docs/passkeys.md)
 - `main.css` — imports Ratio CSS + fonts and the login layout
 
 ## Login methods per client
@@ -47,7 +48,7 @@ form).
 | `otp` | Only the email form, open |
 | `otp,github` | Email form on top, GitHub below the "or" divider |
 | `github,otp` | GitHub as the filled primary button, email code behind a link |
-| `passkey,google,otp` | On a realm whose flow starts with the passkey step ([docs/passkeys.md](../../docs/passkeys.md)): passkey as the filled button, Google below, email code behind a link. Elsewhere `passkey` is ignored |
+| `passkey,google,otp` | On a realm whose flow has the passkey step ([docs/passkeys.md](../../docs/passkeys.md)): passkey as the filled button, Google below, email code behind a link. Elsewhere `passkey` is ignored |
 
 - **The first entry leads.** Every listed method is on the same page; the first
   is the emphasised one (a lead provider gets the filled primary button, a lead

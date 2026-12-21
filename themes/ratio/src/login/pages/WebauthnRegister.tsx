@@ -6,7 +6,8 @@
  * Creating a passkey (`webauthn-register.ftl`), the "Webauthn Register
  * Passwordless" required action. Meant to be offered, not forced: as an
  * application-initiated action (`kc_action=webauthn-register-passwordless`)
- * it has a "Not now"; as a required action on the account it has not.
+ * it has a "Not now", also on a second try; as a required action on the
+ * account it has not.
  *
  * The WebAuthn call is Keycloak's own script, bound by keycloakify's hook to
  * the create button, which stays outside the hidden `register` form so the
@@ -19,28 +20,37 @@ import type { PageProps } from "keycloakify/login/pages/PageProps";
 import { useScript } from "keycloakify/login/pages/WebauthnRegister.useScript";
 import type { KcContext } from "../KcContext";
 import type { I18n } from "../i18n";
+import { rememberPasskey } from "../passkeyFlow";
 import { PasskeyIcon } from "../PasskeyIcon";
 
 const AUTH_BUTTON_ID = "authenticateWebAuthnButton";
 
 export default function WebauthnRegister(props: PageProps<Extract<KcContext, { pageId: "webauthn-register.ftl" }>, I18n>) {
     const { kcContext, i18n, doUseDefaultCss, Template, classes } = props;
-    const { url, isSetRetry, isAppInitiatedAction } = kcContext;
+    const { url, isAppInitiatedAction } = kcContext;
     const { msg, msgStr } = i18n;
 
     useScript({ authButtonId: AUTH_BUTTON_ID, kcContext, i18n });
 
     // Keycloak's script names the passkey through window.prompt(prompt, default).
     // Answer with the default; the user named nothing else on this page.
+    // The script asks only once the device has made the passkey, so this is
+    // also where the browser is noted as having one (see ../passkeyFlow.ts).
     useEffect(() => {
         const original = window.prompt;
-        window.prompt = (_message?: string, defaultValue?: string) => defaultValue ?? "";
+        window.prompt = (_message?: string, defaultValue?: string) => {
+            rememberPasskey();
+            return defaultValue ?? "";
+        };
         return () => {
             window.prompt = original;
         };
     }, []);
 
-    const canCancel = isAppInitiatedAction && !isSetRetry;
+    // Keycloak's own page drops the cancel button on a retry (`isSetRetry`),
+    // which leaves a user whose device keeps failing with no way back to the
+    // application. The cancel is accepted on a retry all the same.
+    const canCancel = isAppInitiatedAction === true;
 
     return (
         <Template
