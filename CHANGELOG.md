@@ -1,5 +1,15 @@
 # Changelog
 
+## [0.5.3](https://github.com/losol/tessera-idp/compare/v0.5.2...v0.5.3) (2026-12-30)
+
+
+### Dependencies and chores
+
+* **deps:** bump @eventuras/ratio-ui ([#151](https://github.com/losol/tessera-idp/issues/151)) ([294ed77](https://github.com/losol/tessera-idp/commit/294ed7793e86ea238d8db2eb45a5f2f409c2a20c))
+* **deps:** bump keycloak.version in /plugins/tessera-otp ([#148](https://github.com/losol/tessera-idp/issues/148)) ([c490fea](https://github.com/losol/tessera-idp/commit/c490fea55e3f6981914973a5b6ca88362774ef34))
+* **deps:** bump keycloak/keycloak from 26.8.3-0 to 26.8.4-2 ([#146](https://github.com/losol/tessera-idp/issues/146)) ([5513323](https://github.com/losol/tessera-idp/commit/55133238a44933e2866f99af480f577e4f071079))
+* **deps:** bump the npm-minor-patch group across 1 directory with 8 updates ([#150](https://github.com/losol/tessera-idp/issues/150)) ([9b7c71a](https://github.com/losol/tessera-idp/commit/9b7c71a1931ed1c9a8eb5f245e76ba61900d21c9))
+
 ## [0.5.2](https://github.com/losol/tessera-idp/compare/v0.5.1...v0.5.2) (2026-12-21)
 
 
