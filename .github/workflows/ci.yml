@@ -62,7 +62,7 @@ jobs:
       # repository cached, a build downloads nothing from Maven Central; a build
       # that fetched everything afresh was answered 429 Too Many Requests.
       - name: Cache keycloakify's Maven repository
-        uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830 # v4.3.0
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: themes/ratio/node_modules/.cache/keycloakify/.m2
           key: keycloakify-m2-${{ runner.os }}-${{ hashFiles('themes/ratio/package-lock.json') }}
